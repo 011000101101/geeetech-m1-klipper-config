@@ -7,8 +7,8 @@
 # Current state:
 # - Motion, heaters, fans, physical endstops, runout sensing, load-cell
 #   probing, and the included print macros have been tested in use.
-# - Stock Marlin confirmed X/Y TMC communication, but no retained evidence
-#   confirms the UART interface under Klipper; its sections are disabled below.
+# - X/Y TMC UART configuration is experimental and must be validated on the
+#   target printer before motion; verify travel and motor current.
 # - The serial and virtual-SD paths below are placeholders and must be edited.
 # - Probe Z offset, PID, pressure advance, and input shaping remain
 #   machine-specific and must be calibrated safely.
@@ -45,11 +45,11 @@ enable_pin: !PB0
 endstop_pin: ^!PB4
 position_endstop: 115
 position_max: 115  # 107 bed
-microsteps: 16
+microsteps: 8
 rotation_distance: 40
 homing_speed: 30
 second_homing_speed: 5
-# Optional TMC2209 UART settings are documented in the disabled block below.
+# TMC2209 UART configuration is provided below.
 
 [stepper_y]
 step_pin: PA1
@@ -58,11 +58,11 @@ enable_pin: !PC7
 endstop_pin: ^!PC14
 position_endstop: 0
 position_max: 113 # printable area starts at 5, below is wiper
-microsteps: 16
+microsteps: 8
 rotation_distance: 40
 homing_speed: 30
 second_homing_speed: 5
-# Optional TMC2209 UART settings are documented in the disabled block below.
+# TMC2209 UART configuration is provided below.
 
 [stepper_z]
 step_pin: PA11
@@ -173,26 +173,25 @@ pwm: False
 value: 0
 shutdown_value: 0
 
-# Optional TMC2209 UART configuration. Stock Marlin M122 confirmed both drivers,
-# and firmware recovery indicates a shared USART2-backed bus on PA2/PA3, with X
-# address 0 and Y address 3. No retained evidence confirms this interface under
-# Klipper. It is not needed for homing because the printer uses the physical
-# endstop pins configured above. Leave these sections disabled unless UART
-# operation and the current settings are validated on the printer.
-#
-# [tmc2209 stepper_x]
-# uart_pin: PA3
-# tx_pin: PA2
-# uart_address: 0
-# run_current: 0.80
-# stealthchop_threshold: 999999
-#
-# [tmc2209 stepper_y]
-# uart_pin: PA3
-# tx_pin: PA2
-# uart_address: 3
-# run_current: 0.80
-# stealthchop_threshold: 999999
+# Experimental TMC2209 UART configuration. Stock Marlin reported X address 0
+# and Y address 3 on a shared USART2-backed bus. PA2 TX / PA3 RX are inferred;
+# their electrical coupling and Klipper communication have not been verified.
+# 0.80 A is based on stock Marlin's reported current; Klipper's default 0.110
+# ohm sense resistor is assumed and must be checked against the board.
+# Verify driver communication and measure both axes before normal operation.
+[tmc2209 stepper_x]
+uart_pin: PA3
+tx_pin: PA2
+uart_address: 0
+run_current: 0.80
+stealthchop_threshold: 999999
+
+[tmc2209 stepper_y]
+uart_pin: PA3
+tx_pin: PA2
+uart_address: 3
+run_current: 0.80
+stealthchop_threshold: 999999
 
 [input_shaper]
 shaper_freq_x: 30.0

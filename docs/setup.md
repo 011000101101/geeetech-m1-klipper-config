@@ -131,10 +131,7 @@ heating:
 6. Run the normal Klipper PID and motion calibrations for your own machine.
 7. Test the wipe and purge locations cautiously before starting a print.
 
-The sample homes against physical endstops and leaves the recovered X/Y
-TMC2209 UART sections disabled. Stock Marlin confirmed communication with both
-drivers, but no retained evidence confirms the UART mapping under Klipper. It
-is not required for homing or normal standalone driver operation.
+The sample uses physical endstops and configures the X/Y TMC2209 drivers over the recovered shared UART bus. The Klipper UART mapping and the assumed current-sense resistor have not been verified on the printer. Check communication, current and measured travel on both axes before normal operation.
 
 The supplied `START_PRINT` performs a hot wipe, cool load-cell mesh, reheat,
 and purge. The wipe height is the recovered vendor value of 0.5 mm; the default

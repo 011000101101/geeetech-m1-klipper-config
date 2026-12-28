@@ -1,6 +1,6 @@
 # Geeetech M1 Klipper configuration
 
-Community configuration for the Geeetech M1, tested on one printer. Hardware revisions may differ. Motion, heaters, probing and printing have been exercised; calibrate and verify your own machine before printing.
+Development configuration for the Geeetech M1. X/Y TMC UART settings are experimental and have not yet been validated on the printer. Hardware revisions may differ. Motion, heaters, probing and printing have been exercised; calibrate and verify your own machine before printing.
 
 Two configurations are provided. Both support the knob's RGB LEDs. The headless configuration uses stock Klipper. The optional LCD configuration requires the included experimental display driver and a matching patched Klipper host and MCU firmware. The display driver has displayed the status and menu on one printer.
 
