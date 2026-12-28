@@ -1,0 +1,2 @@
+# Copy as printer.cfg alongside printer-base.cfg, macros/ and panel/.
+[include printer-base.cfg]

@@ -1,0 +1,3 @@
+# Requires the matching patched Klipper host and MCU firmware.
+[include printer-base.cfg]
+[include panel/display.cfg]

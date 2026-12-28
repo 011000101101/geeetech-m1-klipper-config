@@ -1,0 +1,25 @@
+name: Validate Klipper builds
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        variant: [headless, lcd]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: project
+      - uses: actions/checkout@v4
+        with:
+          repository: Klipper3d/klipper
+          ref: v0.14.0
+          path: klipper
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi python3-cffi libffi-dev
+      - run: mkdir "$RUNNER_TEMP/m1-output" && bash project/scripts/build-firmware.sh '${{ matrix.variant }}' klipper "$RUNNER_TEMP/m1-output"
+      - name: Compile host Python and native helper
+        run: |
+          python3 -m compileall -q klipper/klippy
+          PYTHONPATH=klipper/klippy python3 -c 'import chelper; chelper.get_ffi()'

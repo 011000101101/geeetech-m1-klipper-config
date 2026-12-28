@@ -1,0 +1,30 @@
+--- a/klippy/extras/display/display.py
++++ b/klippy/extras/display/display.py
+@@ -14,5 +14,8 @@
+ REDRAW_MIN_TIME = 0.100
+ 
++from . import m1_tft
++
+ LCD_chips = {
++    "m1_tft": m1_tft.M1Display,
+     'st7920': st7920.ST7920, 'emulated_st7920': st7920.EmulatedST7920,
+     'hd44780': hd44780.HD44780, 'uc1701': uc1701.UC1701,
+--- a/src/stm32/Makefile
++++ b/src/stm32/Makefile
+@@ -38,4 +38,5 @@
+ 
+ # Add source files
++src-$(CONFIG_M1_TFT) += stm32/m1_tft.c
+ src-y += stm32/watchdog.c stm32/clockline.c stm32/dfu_reboot.c
+ src-y += generic/crc16_ccitt.c
+--- a/src/stm32/Kconfig
++++ b/src/stm32/Kconfig
+@@ -264,4 +264,8 @@
+     default 512
+ 
++config M1_TFT
++    bool "Geeetech M1 FSMC TFT (experimental)"
++    depends on MACH_STM32F103 && STM32_SERIAL_USART1 && STM32_FLASH_START_7000
++
+ config STM32F103GD_DISABLE_SWD
+     bool "Disable SWD at startup (for GigaDevice stm32f103 clones)"

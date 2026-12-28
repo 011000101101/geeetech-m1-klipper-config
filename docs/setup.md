@@ -3,13 +3,16 @@
 This procedure is tested on one Geeetech M1 mainboard marked with an
 STM32F103/APM32E103 VET6-class MCU and an `8.000` MHz crystal. Confirm that your
 board matches before proceeding. The configuration is experimental and the
-stock LCD is not supported.
+stock LCD is disabled by default. See the [front panel driver](../panel/README.md)
+before considering an experimental TFT build.
 
-## 1. Make a rollback backup first
+## 1. Review backup and recovery
 
-Do not flash until you have made and verified a full 512 KiB readout. The
-vendor `GTM32Source.bin` begins at offset `0x7000`; it does not contain the
-complete bootloader and board state.
+SD installation uses the manufacturer's intended firmware update path and does not require an SWD probe. A correctly built and padded application-only image is written to the application region and is intended to leave the bootloader unchanged. The update still carries some risk, including an incorrect image or interruption during flashing.
+
+A verified full 512 KiB flash backup and a working SWD recovery probe provide a way to restore the bootloader and application if needed. A backup does not prevent damage or guarantee recovery if the hardware or probe fails. A vendor `GTM32Source.bin` starts at offset `0x7000`; it is not a full backup of the bootloader and board state.
+
+If you have a probe, make the backup as follows:
 
 The labeled 2x3 mainboard header has these signals:
 
@@ -55,80 +58,28 @@ unless `cmp` succeeds and both files are exactly 524288 bytes.
 
 ## 2. Build Klipper for the stock bootloader and USB-UART bridge
 
-In a current Klipper checkout, run `make menuconfig` and select:
-
-- Enable extra low-level configuration options
-- Micro-controller architecture: `STMicroelectronics STM32`
-- Processor model: `STM32F103`
-- Bootloader offset: `28KiB bootloader`
-- Clock reference: `8 MHz crystal`
-- Communication interface: `Serial (on USART1 PA10/PA9)`
-
-Then build:
+Use a clean checkout of Klipper at `v0.14.0` and an existing empty output directory. For example, create a checkout with `git clone https://github.com/Klipper3d/klipper.git ~/m1-klipper` and `git -C ~/m1-klipper checkout --detach v0.14.0`. With the ARM GCC toolchain installed, from this project run:
 
 ```sh
-make clean
-make
+bash scripts/build-firmware.sh headless /path/to/clean/klipper /path/to/empty/output
 ```
 
-The 28 KiB selection links the Klipper application for `0x08007000`, matching
-the recovered stock application start. The serial connection runs through the
-printer's CH340 bridge; the supplied config uses 250000 baud.
+For the experimental LCD variant use `lcd` and follow [LCD installation](../panel/README.md) to install its matching host. The helper builds STM32F103 firmware for a 28 KiB bootloader offset, 8 MHz crystal and USART1 at 250000 baud. It packages the result and records build details without flashing or restarting anything. It requires a fresh checkout with no existing `.config` or `out/` directory.
 
-## 3. Package and flash from SD (experimental)
+## 3. Install the firmware from SD
 
-The stock bootloader's SD update path is the simplest likely installation
-method, but it has not yet been tested with a Klipper image. Do not use it
-without the verified full-flash backup from step 1 and a working SWD recovery
-path.
+The stock bootloader installed both headless and LCD Klipper images on one M1. Correctly packaged application-only images are intended to preserve the bootloader; results may differ on other boards.
 
-Run the packager from this repository, passing the Klipper build output:
-
-```sh
-python3 scripts/package_sd_update.py /path/to/klipper/out/klipper.bin
-```
-
-It creates `GTM32Source.bin` in the current directory. To write it to another
-existing directory, use `--output-directory DIRECTORY`. The script refuses to
-replace an existing image unless `--force` is given.
+The build helper creates `GTM32Source.bin` in the output directory. For an existing compatible Klipper binary, `python3 scripts/package_sd_update.py /path/to/klipper/out/klipper.bin --output-directory DIRECTORY` performs only the packaging; ensure the firmware was built with the settings above.
 
 Copy `GTM32Source.bin` to the root of an SD card recognized by the printer,
 insert it, and restart the printer. Allow the update to finish without
-interrupting power. Remove the file or card after the update before restarting
-again; otherwise the bootloader will attempt the same update on every boot.
+interrupting power. The file remained on the card after installation. Remove the file or card after the update before restarting again; repeated flashing has not been ruled out.
 
-If the update does not start or Klipper does not connect afterward, use the SWD
-procedure below. Do not experiment with differently wrapped images: the
+If the update does not start or Klipper does not connect afterward, check the board and build settings and use the SWD procedure below if needed. Do not experiment with differently wrapped images: the
 recovered vendor format is a raw application binary.
 
-### Recovered bootloader behavior
-
-These details come from static analysis of the stock bootloader and comparison
-with complete vendor images:
-
-- The complete V1.30 vendor `GTM32Source.bin` matches the installed flash
-  byte-for-byte starting at `0x08007000`. It begins directly with the ARM vector
-  table and has no update header or signature trailer.
-- The updater recognizes the exact filename `GTM32Source.bin`, loads it at
-  `0x08007000`, and rejects a file size at or above `0x78000` bytes.
-- It erases the application region while retaining the stock bootloader and the
-  uppermost 4 KiB flash page.
-- Its programming loop writes complete 32-bit words and reads each word back
-  for comparison. It does not write a trailing partial word, so the packaging
-  script pads the image with `0xff` to a four-byte boundary.
-- No cryptographic signature, public-key, or hash verification path was found.
-  The read-back comparison is a programming check, not authentication.
-
-The script checks that its input is a non-empty regular file, that the padded
-image remains below the bootloader-specific `0x78000` limit, and that it will
-not accidentally overwrite its input or an existing output. It deliberately
-does not duplicate MCU, linker-address, or firmware-structure validation that
-belongs to the Klipper build: the menu configuration in step 2 must be selected
-correctly. It prints the packaged size, padding count, and SHA-256 for recording
-with the backup.
-
-Do not prepend `0x7000` bytes or add a header. Byte zero of the packaged file is
-byte zero of Klipper's `out/klipper.bin`.
+The packager pads the raw application image to a four-byte boundary and checks the bootloader's size limit. Do not prepend the bootloader offset or add a header. Byte zero of `GTM32Source.bin` is byte zero of Klipper's `out/klipper.bin`.
 
 ## 4. Alternative: flash only the application region over SWD
 
@@ -154,14 +105,17 @@ Copy both the sample and macro directory into the Klipper configuration
 directory, then rename the sample:
 
 ```sh
-cp printer.cfg.sample ~/printer_data/config/printer.cfg
+cp printer.cfg.sample ~/printer_data/config/printer-base.cfg
+cp printer-headless.cfg.sample ~/printer_data/config/printer.cfg
 cp -r macros ~/printer_data/config/
+mkdir -p ~/printer_data/config/panel
+cp panel/controls.cfg panel/display.cfg ~/printer_data/config/panel/
 ```
 
-Edit `printer.cfg` and replace both placeholders:
+For the LCD variant use `printer-lcd.cfg.sample` instead and follow [LCD installation](../panel/README.md). Edit `printer-base.cfg` and replace both placeholders:
 
 - Find the CH340 path with `ls /dev/serial/by-id/` and set `[mcu] serial`.
-- Set `[virtual_sdcard] path` to the host's actual G-code directory.
+- Set `[virtual_sdcard] path` to the host's actual G-code directory. This is a directory on the host, not the physical printer SD slot.
 
 The sample deliberately contains no saved bed mesh or machine-specific probe
 offset. On first connection, verify every input and output before moving or

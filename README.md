@@ -1,97 +1,26 @@
-# Experimental Klipper configuration for the Geeetech M1
+# Geeetech M1 Klipper configuration
 
-This repository contains an independently reverse-engineered, community Klipper
-configuration for the Geeetech M1 mini 3D printer. It has completed real prints
-on one stock machine and is useful for further testing, but it remains
-**experimental**. Hardware revisions may differ, and a wrong pin or heater
-setting can damage a printer or create a fire hazard.
+Community configuration for the Geeetech M1, tested on one printer. Hardware revisions may differ. Motion, heaters, probing and printing have been exercised; calibrate and verify your own machine before printing.
 
-This project is not affiliated with, endorsed by, or supported by the Klipper
-project or Geeetech. Do not request support for this configuration from the
-Klipper maintainers.
+Two configurations are provided. Both support the knob's RGB LEDs. The headless configuration uses stock Klipper. The optional LCD configuration requires the included experimental display driver and a matching patched Klipper host and MCU firmware. The display driver has displayed the status and menu on one printer.
 
-## How this port was developed
+## Setup
 
-This port combines several forms of reverse engineering and validation:
+1. Review [backup, recovery and SD firmware installation](docs/setup.md). SD installation uses the manufacturer’s intended update path and needs no SWD probe. A verified full-flash backup and recovery probe provide an additional recovery option.
+2. Choose a host setup path:
+   - **Prepare only:** obtain a clean Klipper checkout at `v0.14.0` and run `bash scripts/prepare-klipper.sh /path/to/klipper /path/to/new/config-directory`. This applies the LCD patch and prepares both configs without installing or changing services. See [host setup](panel/README.md) for the exact commands.
+   - **Fresh KIAUH setup (experimental):** on a Linux host with no existing Klipper installation, connect the printer and run `bash scripts/setup-with-kiauh.sh lcd "$HOME/klipper" /dev/serial/by-id/YOUR-DEVICE`. It prepares the patched source, installs a pinned KIAUH checkout, and launches KIAUH. **Answer no when KIAUH asks to overwrite the existing Klipper checkout**, and no to an example printer config. This integration is not yet tested end to end; see [host setup](panel/README.md) first.
+3. Build and install matching MCU firmware using the tested M1 SD bootloader. The previously tested development-revision image does not match v0.14.0; rebuild and flash a matching MCU image when migrating. Remove `GTM32Source.bin` from the SD card afterward.
+4. Check the Klipper service and run configuration checks; calibrate the probe, heaters, motion and print macros before printing. Values in the sample are starting points, not portable calibration results.
 
-- AI-assisted analysis of the stock firmware image, including strings,
-  peripheral data structures, pin tables, and candidate code paths
-- Live serial and SWD probing of the stock firmware, including register
-  inspection and reversible input/output correlation
-- Manual continuity tracing of mainboard and load-cell daughterboard signals
-- Incremental hardware tests followed by calibration and complete test prints
+The `[virtual_sdcard]` path is a **host directory** for G-code. The printer's physical SD slot is used by the stock bootloader for firmware updates; the supplied Klipper config does not print from that slot. Upload prints to the host through your web interface or copy them to the host G-code directory.
 
-AI assistance was used to accelerate firmware analysis and organize competing
-hypotheses; it was not treated as evidence by itself. Published pin mappings
-and behavior are based on recovered binary/runtime evidence, physical tracing,
-or tests on the printer. Remaining uncertainty is called out explicitly.
+The macros set the knob LED green during `START_PRINT`, yellow on `PAUSE`, green on `RESUME`, and off on `END_PRINT` or `CANCEL_PRINT`. A controlled virtual-SD print error turns it red and turns off heaters. This is a convenience indicator, not a fault alarm: a shutdown or communication failure can leave it off or stale. Check Klipper for errors. Prints must call the supplied start and end macros for those transitions.
 
-## Tested status
+## Optional LCD
 
-The following have been exercised on the author's printer:
-
-- Cartesian motion, homing, heaters, thermistors, and fans
-- X/Y/Z endstops and filament runout sensing
-- Load-cell probing with daughterboard zeroing
-- Bed meshing and complete prints
-- Start, wipe, purge, pause/resume, cancel, and end-print macros
-
-The stock parallel TFT and its rotary controls are not supported. Calibration
-values are not portable between printers; in particular, do not reuse another
-machine's probe Z offset, bed mesh, PID results, pressure advance, or input
-shaper results without checking them.
-
-X and Y use physical endstops. Stock Marlin reported successful communication
-with both TMC2209 drivers, and the shared UART bus and addresses were recovered
-from that firmware. No retained evidence confirms the interface under Klipper,
-so it is disabled in the sample. UART is optional here and is not used for
-homing.
-
-## Installing
-
-The stock bootloader appears able to install Klipper from an SD card. This is
-the simplest likely path, so it is documented first, but it has **not yet been
-tested with Klipper**. Before trying it, make and verify a complete 512 KiB SWD
-backup so recovery does not depend on the bootloader.
-
-Build Klipper for the stock 28 KiB bootloader, then use the supplied packager:
-
-```sh
-python3 scripts/package_sd_update.py /path/to/klipper/out/klipper.bin
-```
-
-Copy the resulting `GTM32Source.bin` to the SD-card root and restart the
-printer. Remove the file after the update. A tested SWD flashing path remains
-available as the fallback and recovery method.
-
-Read [the complete SD, SWD, and rollback guide](docs/setup.md) before writing
-flash. The vendor `GTM32Source.bin` is only an application image and is not a
-complete rollback backup.
-
-## Configuration files
-
-- `printer.cfg.sample` is the reusable, tested hardware configuration. Copy it
-  to `printer.cfg`, replace the serial and virtual-SD placeholders, and perform
-  the required calibrations.
-- `macros/m1_startup_macros.cfg` contains the tested print lifecycle, load-cell,
-  wipe, and purge macros. Keep the same relative path or adjust the include.
-
-For OrcaSlicer, the intended start and end G-code is:
-
-```gcode
-START_PRINT BED_TEMP=[first_layer_bed_temperature] EXTRUDER_TEMP=[first_layer_temperature]
-```
-
-```gcode
-END_PRINT
-```
-
-`END_PRINT` parks at maximum Y so the bed moves forward and presents the
-finished print.
+The display and encoder require the patched host and MCU firmware. The driver checks the data bus and display ID before activating the LCD; the observed panel had an intermittent D4/D5 fault. See [LCD installation](panel/README.md) for building, installing, and update precautions. Keep the display disabled if the bus check fails.
 
 ## License
 
-The original configuration, macros, scripts, and documentation in this
-repository are available under the [MIT License](LICENSE). Klipper is a
-separate project, distributed under GPL-3.0; it is not bundled here and must be
-obtained from its own project.
+The configuration, scripts and documentation are MIT licensed; see [LICENSE](LICENSE). The Klipper display integration patch and display driver sources are GPL-3.0-only; see [panel/COPYING.GPL-3.0](panel/COPYING.GPL-3.0). Klipper is a separate GPL-licensed project; its copyright and license notices apply. The display initialization sequences were recovered from the printer's stock firmware.

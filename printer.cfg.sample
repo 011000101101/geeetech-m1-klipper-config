@@ -1,8 +1,8 @@
 # Geeetech M1 Klipper configuration
 #
 # EXPERIMENTAL: tested on one stock Geeetech M1, but not an official Klipper
-# configuration. Review every setting and keep a verified SWD backup before
-# replacing the stock firmware.
+# configuration. Review every setting and keep a verified full-flash backup
+# and SWD recovery path whenever possible.
 #
 # Current state:
 # - Motion, heaters, fans, physical endstops, runout sensing, load-cell
@@ -12,20 +12,8 @@
 # - The serial and virtual-SD paths below are placeholders and must be edited.
 # - Probe Z offset, PID, pressure advance, and input shaping remain
 #   machine-specific and must be calibrated safely.
-# - The stock LCD is not supported.
-#
-# Important:
-# - The stock display appears to be a custom parallel TFT on the STM32 FSMC bus.
-# - Embedded font assets in the stock firmware further support that this is a
-#   graphical TFT UI stack, not a simple HD44780/ST7920-style display.
-# - Firmware literals in the `0x60000000` / `0x64000000` / `0x68000000` range
-#   further support an FSMC memory-mapped 8080-style TFT path.
-# - Upstream Klipper display support, per the current official config reference,
-#   is for hd44780 / hd44780_spi / aip31068_spi / st7920 / emulated_st7920 /
-#   uc1701 / ssd1306 / sh1106, not a generic FSMC TFT.
-# - Therefore this file does NOT claim working stock-LCD support yet, and there
-#   is no simple "pick ILI9341 vs ILI9488" test path in upstream Klipper for
-#   this stock display wiring.
+# - The stock TFT needs an experimental Klipper driver. See panel/README.md
+#   for the intermittent D4/D5 short and the preflight check before use.
 
 [include macros/m1_startup_macros.cfg]
 # Do not also include a macro pack that defines PAUSE, RESUME, or CANCEL_PRINT
@@ -212,8 +200,14 @@ shaper_freq_y: 30.0
 damping_ratio_x: 0.20
 damping_ratio_y: 0.20
 
+# Files for printing are stored on the Klipper host, not the printer's SD card.
 [virtual_sdcard]
 path: /home/<your-user>/printer_data/gcodes
+on_error_gcode:
+    TURN_OFF_HEATERS
+    {% if "led m1_user" in printer %}
+      SET_LED LED=m1_user RED=0.1 GREEN=0 BLUE=0 SYNC=0
+    {% endif %}
 
 [pause_resume]
 
@@ -221,14 +215,4 @@ path: /home/<your-user>/printer_data/gcodes
 
 [display_status]
 
-# Stock LCD status
-#
-# The stock LCD appears to use a parallel FSMC bus on many PDx/PEx lines.
-# The stock firmware also embeds named font assets, which is additional
-# evidence that the UI is a graphical TFT implementation.
-# Firmware literals in the 0x60000000 / 0x64000000 / 0x68000000 ranges are
-# consistent with memory-mapped 8080-style parallel TFT access via FSMC.
-# Upstream Klipper does not natively support a generic FSMC TFT display, so
-# there is no useful "just try ILI9341/ILI9488" config-only path here.
-# Rotary encoder / button inputs are also not yet recovered well enough.
-# For now, assume the stock LCD is unsupported until proven otherwise.
+[include panel/controls.cfg]
