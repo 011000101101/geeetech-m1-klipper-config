@@ -21,9 +21,12 @@ kiauh="$HOME/kiauh"
 for path in "$k" "$HOME/klippy-env" "$prepared"; do
   [[ ! -e "$path" ]] || fail "Already exists: $path. This is a fresh-install helper."
 done
-units=$(systemctl list-unit-files 'klipper*.service' --no-legend) || fail 'Cannot query systemd.'
-[[ -z "$units" ]] || fail 'A Klipper service already exists.'
-units=$(systemctl list-units 'klipper*.service' --all --no-legend) || fail 'Cannot query loaded services.'
+# A glob with no matches can make systemctl exit 1. List all units and filter
+# instead, so an empty result is distinct from a failed systemd query.
+unit_filter='$1 ~ /^klipper([-_@][^[:space:]]*)?\.service$/ { print $1 }'
+units=$(systemctl list-unit-files --no-legend --no-pager | awk "$unit_filter") || fail 'Cannot query systemd unit files; see the error above.'
+[[ -z "$units" ]] || fail "A Klipper service already exists: $units"
+units=$(systemctl list-units --all --plain --no-legend --no-pager | awk "$unit_filter") || fail 'Cannot query loaded systemd services; see the error above.'
 [[ -z "$units" ]] || fail 'A Klipper service is already loaded.'
 [[ "$serial" == /dev/serial/by-id/* && -c "$serial" ]] || fail 'Pass the connected printer device under /dev/serial/by-id/.'
 for f in printer.cfg printer-base.cfg macros/m1_startup_macros.cfg panel/controls.cfg panel/display.cfg; do
